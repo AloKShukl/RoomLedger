@@ -4,6 +4,20 @@
 
 RoomLedger helps roommates split shared bills and settle up at the end of each month. Each person records what they paid. The app works out everyone's share and suggests who should pay whom.
 
+**[Download the source ZIP](https://github.com/AloKShukl/RoomLedger/raw/refs/heads/main/RoomLedger-GitHub.zip)** and extract it before running the commands below.
+
+## Roommate notifications
+
+On the [live app](https://roomledger-app.pages.dev/), open a shared room and tap the bell. Choose **My name on this device**, then **Enable device alerts** and allow notifications. Each roommate sets this up on their own device. The name selection identifies the person entering the bill, even when someone else paid.
+
+- A new bill alerts the other roommates. A bulk import creates one summary.
+- The bell shows recent activity and unread counts. Open an alert to view that month's expenses or use **Mark all read**.
+- Device alerts require a compatible browser and permission. Bill details can appear on the lock screen. Turn alerts off from the bell menu.
+
+### Running the notification backend
+
+Notifications are implemented in the Cloudflare Worker. The standalone Spring Boot backend supports the expense ledger and bulk entry but does not send push alerts. For a separate Worker deployment, build with `npm run build`, use `dist/server/index.js` as the entry point and bind a D1 database as `DB`. Apply the SQL migrations in `drizzle/` in order, skipping any previously applied migration. Configure a new Web Push VAPID key pair as `PUSH_PUBLIC` and `PUSH_SECRET` in the Worker environment. Keep the private key out of source control. Set the VAPID contact URL in `worker/alerts.js` to your own site and serve over HTTPS.
+
 ## How it works
 
 1. Create a room, add roommates and share the invite link privately.
@@ -71,6 +85,8 @@ Open http://localhost:8080. To host the Java variant, use a Java/Docker-capable 
 - DELETE /api/rooms/{id}/expenses/{expenseId} — delete expense
 - GET /api/rooms/{id}/report?month=YYYY-MM — monthly summary, balances, proposed transfers
 
+- GET, POST, DELETE /api/rooms/{id}/devices — fetch the public key, register or remove a push subscription (Worker only)
+
 ## Run tests
 ```sh
 npm ci
@@ -82,9 +98,10 @@ mvn test
 The Node test suite uses Node 22.13+ built-in SQLite for the hosted API tests. It checks simultaneous edits, room isolation, import, expense CRUD, split math, and month filtering. The Java Maven tests cover the settlement calculation and persistence. The Java test suite must be run in a JDK/Maven environment.
 
 ## Source directories
-- src/ — React UI, API client, ledger calculator
+- src/ — React UI, API client, ledger calculator and notification panel
 - backend/ — Java Spring Boot REST API, storage service, tests
-- worker/ — hosted API, tests and HTTP entrypoint
+- worker/ — hosted API, push delivery, tests and HTTP entrypoint
+- public/ — browser notification service worker
 - drizzle/ — cloud database migration
 - scripts/ — hosted build
 - Dockerfile — single-container Java+React build
